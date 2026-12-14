@@ -845,7 +845,10 @@ func (ep *EmailParser) parsePart(
 	parentContentType ContentTypeHeader,
 	boundary string,
 ) (emailBodies, error) {
-	var emailBodies emailBodies
+	var (
+		emailBodies              emailBodies
+		text, enrichedText, html strings.Builder
+	)
 
 	multipartReader := multipart.NewReader(msg, boundary)
 	if multipartReader == nil {
@@ -941,8 +944,8 @@ func (ep *EmailParser) parsePart(
 				)
 			}
 
-			emailBodies.text += partTextBody
-			emailBodies.text += "\n\n"
+			text.WriteString(partTextBody)
+			text.WriteString("\n\n")
 
 			continue
 		}
@@ -961,7 +964,7 @@ func (ep *EmailParser) parsePart(
 				)
 			}
 
-			emailBodies.enrichedText += partEnrichedText
+			enrichedText.WriteString(partEnrichedText)
 
 			continue
 		}
@@ -980,7 +983,7 @@ func (ep *EmailParser) parsePart(
 				)
 			}
 
-			emailBodies.html += partHTMLBody
+			html.WriteString(partHTMLBody)
 
 			continue
 		}
@@ -1002,7 +1005,17 @@ func (ep *EmailParser) parsePart(
 				)
 			}
 
-			emailBodies.extend(nestedEmailBodies)
+			text.WriteString(nestedEmailBodies.text)
+			enrichedText.WriteString(nestedEmailBodies.enrichedText)
+			html.WriteString(nestedEmailBodies.html)
+			emailBodies.InlineFiles = append(
+				emailBodies.InlineFiles,
+				nestedEmailBodies.InlineFiles...,
+			)
+			emailBodies.AttachedFiles = append(
+				emailBodies.AttachedFiles,
+				nestedEmailBodies.AttachedFiles...,
+			)
 
 			continue
 		}
@@ -1056,9 +1069,9 @@ func (ep *EmailParser) parsePart(
 		}
 	}
 
-	emailBodies.text = strings.Trim(emailBodies.text, "\n")
-	emailBodies.enrichedText = strings.Trim(emailBodies.enrichedText, "\n")
-	emailBodies.html = strings.Trim(emailBodies.html, "\n")
+	emailBodies.text = strings.Trim(text.String(), "\n")
+	emailBodies.enrichedText = strings.Trim(enrichedText.String(), "\n")
+	emailBodies.html = strings.Trim(html.String(), "\n")
 
 	return emailBodies, nil
 }
