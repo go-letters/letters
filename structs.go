@@ -510,14 +510,6 @@ type emailBodies struct {
 	AttachedFiles []AttachedFile
 }
 
-func (eb *emailBodies) extend(b emailBodies) {
-	eb.text += b.text
-	eb.enrichedText += b.enrichedText
-	eb.html += b.html
-	eb.InlineFiles = append(eb.InlineFiles, b.InlineFiles...)
-	eb.AttachedFiles = append(eb.AttachedFiles, b.AttachedFiles...)
-}
-
 // Email contains the parsed headers, bodies, and files of an email message.
 type Email struct {
 	Headers Headers
