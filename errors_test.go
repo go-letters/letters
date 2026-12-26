@@ -2,12 +2,74 @@ package letters_test
 
 import (
 	"errors"
+	"fmt"
 	"net/mail"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/go-letters/letters"
 )
+
+func TestMultipartDepthLimit(t *testing.T) {
+	t.Parallel()
+
+	nestedMessage := func(depth int) *strings.Reader {
+		var msg strings.Builder
+		for level := 1; level <= depth; level++ {
+			fmt.Fprintf(
+				&msg,
+				"Content-Type: multipart/mixed; boundary=b%03d\r\n\r\n",
+				level,
+			)
+			fmt.Fprintf(&msg, "--b%03d\r\n", level)
+		}
+
+		msg.WriteString("Content-Type: text/plain\r\n\r\nhello")
+
+		for level := depth; level > 0; level-- {
+			fmt.Fprintf(&msg, "\r\n--b%03d--", level)
+		}
+
+		msg.WriteString("\r\n")
+
+		return strings.NewReader(msg.String())
+	}
+
+	for _, tc := range []struct {
+		name    string
+		limit   int
+		options []letters.EmailParserOption
+	}{
+		{"default", 100, nil},
+		{"lower", 2, []letters.EmailParserOption{letters.WithMaxMultipartDepth(2)}},
+		{"higher", 101, []letters.EmailParserOption{letters.WithMaxMultipartDepth(101)}},
+		{"non-positive", 100, []letters.EmailParserOption{
+			letters.WithMaxMultipartDepth(0),
+			letters.WithMaxMultipartDepth(-1),
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			parser := letters.NewEmailParser(tc.options...)
+
+			email, err := parser.Parse(nestedMessage(tc.limit))
+			if err != nil {
+				t.Fatalf("unexpected error at depth %d: %v", tc.limit, err)
+			}
+
+			if email.Text != "hello" {
+				t.Errorf("expected innermost text, got %q", email.Text)
+			}
+
+			_, err = parser.Parse(nestedMessage(tc.limit + 1))
+			if !errors.Is(err, letters.ErrMultipartDepthExceeded) {
+				t.Fatalf("expected ErrMultipartDepthExceeded, got %v", err)
+			}
+		})
+	}
+}
 
 func TestUnknownCharsetError(t *testing.T) {
 	t.Parallel()
