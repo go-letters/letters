@@ -45,6 +45,17 @@ type HeadersParsers struct {
 	ExtraHeaders       map[string]parseStringHeaderFn
 }
 
+// WithMaxMultipartDepth limits multipart nesting, counting the outermost
+// multipart as level 1. The default is 100. Non-positive values are ignored.
+// Exceeding the limit returns an error wrapping [ErrMultipartDepthExceeded].
+func WithMaxMultipartDepth(depth int) EmailParserOption {
+	return func(ep *EmailParser) {
+		if depth > 0 {
+			ep.maxMultipartDepth = depth
+		}
+	}
+}
+
 // WithDateHeaderParser configures the parser used for the Date header.
 func WithDateHeaderParser(
 	dateHeaderParserFn parseDateHeaderFn,

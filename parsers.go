@@ -844,16 +844,18 @@ func (ep *EmailParser) parsePart(
 	msg io.Reader,
 	parentContentType ContentTypeHeader,
 	boundary string,
+	depth int,
 ) (emailBodies, error) {
+	if depth > ep.maxMultipartDepth {
+		return emailBodies{}, ErrMultipartDepthExceeded
+	}
+
 	var (
 		emailBodies              emailBodies
 		text, enrichedText, html strings.Builder
 	)
 
 	multipartReader := multipart.NewReader(msg, boundary)
-	if multipartReader == nil {
-		return emailBodies, nil
-	}
 
 	for {
 		part, err := multipartReader.NextPart()
@@ -996,6 +998,7 @@ func (ep *EmailParser) parsePart(
 				part,
 				partContentType,
 				partContentType.Params["boundary"],
+				depth+1,
 			)
 			if err != nil {
 				return emailBodies, fmt.Errorf(

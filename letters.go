@@ -32,9 +32,10 @@ func ParseEmail(r io.Reader) (Email, error) {
 
 // EmailParser parses email messages according to its configured options.
 type EmailParser struct {
-	bodyFilter     EmailBodyFilter
-	fileFilter     EmailFileFilter
-	headersParsers HeadersParsers
+	bodyFilter        EmailBodyFilter
+	fileFilter        EmailFileFilter
+	headersParsers    HeadersParsers
+	maxMultipartDepth int
 }
 
 // EmailParserOption configures an EmailParser.
@@ -69,12 +70,15 @@ func DefaultHeadersParsers() HeadersParsers {
 	}
 }
 
+const defaultMaxMultipartDepth = 100
+
 // NewEmailParser returns an EmailParser configured with the supplied options.
 func NewEmailParser(options ...EmailParserOption) *EmailParser {
 	ep := &EmailParser{
-		bodyFilter:     AllBodies,
-		fileFilter:     AllFiles,
-		headersParsers: DefaultHeadersParsers(),
+		bodyFilter:        AllBodies,
+		fileFilter:        AllFiles,
+		headersParsers:    DefaultHeadersParsers(),
+		maxMultipartDepth: defaultMaxMultipartDepth,
 	}
 
 	for _, option := range options {
@@ -174,6 +178,7 @@ func (ep *EmailParser) Parse(r io.Reader) (Email, error) {
 			msg.Body,
 			email.Headers.ContentType,
 			boundary,
+			1,
 		)
 		if err != nil {
 			return email, fmt.Errorf(

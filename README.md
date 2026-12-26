@@ -274,6 +274,19 @@ if err != nil {
 }
 ```
 
+#### Limit Multipart Nesting
+
+Letters allows up to 100 multipart levels by default. The outermost multipart
+counts as level 1. To change the limit for a parser, pass a positive integer
+to `WithMaxMultipartDepth`. Zero and negative values are ignored.
+
+```go
+parser := letters.NewEmailParser(letters.WithMaxMultipartDepth(20))
+```
+
+If the message exceeds the configured nesting depth, the parser returns an
+error wrapping `letters.ErrMultipartDepthExceeded`.
+
 #### Skip Email Parts
 
 By default, Letters parses all bodies and files.
